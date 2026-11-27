@@ -1,3 +1,4 @@
+
 services:
   product-service:
     build: ./product-service
@@ -98,6 +99,20 @@ services:
       timeout: 5s
       retries: 5
       start_period: 30s
+
+  gateway:
+    build: ./gateway
+    ports:
+      - "8080:8080"
+    environment:
+      PRODUCT_URL: http://product-service:3000
+      CART_URL: http://cart-service:8000
+      REVIEW_URL: http://host.docker.internal:3002
+      ORDER_URL: http://order-service:8000
+    depends_on:
+      - product-service
+      - cart-service
+      - order-service
 
 volumes:
   product-db-data:
