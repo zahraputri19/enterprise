@@ -1,30 +1,37 @@
 // src/components/ProductCard.jsx
 // Satu kartu produk di halaman daftar.
-import { useState } from 'react' // // [TAMBAHAN UI] State lokal untuk status tombol tambah keranjang
-import { Link } from 'react-router-dom'
-import { addToCart } from '../api/cartApi' // // [TAMBAHAN UI] Memakai fungsi addToCart bawaan yang sudah ada
-import { formatRupiah } from '../utils/format'
+import { useState } from 'react'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { addToCart } from '../api/cartApi'
+import { describeError, formatRupiah } from '../utils/format'
 import { getProductVisual } from '../utils/productVisual'
 import StarRating from './StarRating'
 
 export default function ProductCard({ product, userId }) {
   const { id, name, price, stock, rating } = product
-  const visual = getProductVisual(name) // // [TAMBAHAN UI] Ambil ikon sesuai nama barang
+  const visual = getProductVisual(name)
+  const navigate = useNavigate()
+  const location = useLocation()
 
-  // // [TAMBAHAN UI] State untuk loading & notifikasi singkat saat ikon keranjang diklik
   const [adding, setAdding] = useState(false)
   const [added, setAdded] = useState(false)
   const [favorite, setFavorite] = useState(false)
 
-  // // [TAMBAHAN UI] Handler klik tombol ikon keranjang langsung dari kartu produk
+  // Handler klik tombol ikon keranjang langsung dari kartu produk
   async function handleQuickAdd() {
+    // Belum login: arahkan ke halaman login, lalu kembali ke halaman ini.
+    if (!userId) {
+      navigate('/login', { state: { from: location.pathname } })
+      return
+    }
+
     setAdding(true)
     try {
       await addToCart(userId, Number(id), 1)
       setAdded(true)
       setTimeout(() => setAdded(false), 2000)
-    } catch {
-      alert('Gagal menambahkan produk ke keranjang.')
+    } catch (err) {
+      alert(describeError(err))
     } finally {
       setAdding(false)
     }

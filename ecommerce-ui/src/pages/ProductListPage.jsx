@@ -2,13 +2,14 @@
 // Halaman daftar produk: data produk dari product-service, rating dari review-service.
 import { useState } from 'react'
 import { getProductsWithRating } from '../api/aggregate'
+import { useAuth } from '../auth/AuthContext'
 import AsyncView from '../components/AsyncView'
 import ProductCard from '../components/ProductCard'
 import { useAsync } from '../hooks/useAsync'
 import { getProductVisual } from '../utils/productVisual'
 
-// // [TAMBAHAN UI] Menerima prop userId dari App.jsx
-export default function ProductListPage({ userId, search = '', onSearchChange }) {
+export default function ProductListPage({ search = '', onSearchChange }) {
+  const { user } = useAuth()
   const { loading, data, error, reload } = useAsync(getProductsWithRating)
   const [category, setCategory] = useState('Semua')
   const [sort, setSort] = useState('recommended')
@@ -81,7 +82,7 @@ export default function ProductListPage({ userId, search = '', onSearchChange })
           {data && products.length > 0 && (
             <div className="grid">
               {products.map((product) => (
-                <ProductCard key={product.id} product={product} userId={userId} />
+                <ProductCard key={product.id} product={product} userId={user?.id} />
               ))}
             </div>
           )}

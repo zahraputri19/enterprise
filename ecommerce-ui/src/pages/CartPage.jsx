@@ -3,11 +3,14 @@
 import { useState } from 'react'
 import { getCartDetail } from '../api/aggregate'
 import { clearCart, removeCartItem, updateCartItem } from '../api/cartApi'
+import { useAuth } from '../auth/AuthContext'
 import AsyncView from '../components/AsyncView'
 import { useAsync } from '../hooks/useAsync'
 import { describeError, formatRupiah } from '../utils/format'
 
-export default function CartPage({ userId }) {
+export default function CartPage() {
+  const { user } = useAuth()
+  const userId = user.id // halaman ini hanya bisa dibuka setelah login (lihat RequireAuth)
   const { loading, data, error, reload } = useAsync(() => getCartDetail(userId), [userId])
   const [actionError, setActionError] = useState(null)
 
