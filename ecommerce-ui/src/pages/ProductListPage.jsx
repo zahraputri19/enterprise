@@ -14,8 +14,9 @@ export default function ProductListPage({ search = '', onSearchChange }) {
   const [category, setCategory] = useState('Semua')
   const [sort, setSort] = useState('recommended')
 
-  const categories = ['Semua', ...new Set((data || []).map((product) => getProductVisual(product.name).tag))]
-  const products = (data || [])
+  const rawProducts = data?.products || []
+  const categories = ['Semua', ...new Set(rawProducts.map((product) => getProductVisual(product.name).tag))]
+  const products = rawProducts
     .filter((product) => product.name.toLowerCase().includes(search.trim().toLowerCase()))
     .filter((product) => category === 'Semua' || getProductVisual(product.name).tag === category)
     .sort((a, b) => {
@@ -79,6 +80,11 @@ export default function ProductListPage({ search = '', onSearchChange }) {
         </div>
 
         <AsyncView loading={loading} error={error} onRetry={reload}>
+          {data && data.meta?.stale && (
+            <p className="alert alert-info">
+              Daftar produk ditampilkan dari data terakhir yang tersimpan. Stok dan harga mungkin belum yang terbaru.
+            </p>
+          )}
           {data && products.length > 0 && (
             <div className="grid">
               {products.map((product) => (
