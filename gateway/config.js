@@ -7,6 +7,8 @@ function number(name, fallback) {
 
 export const config = {
   port: number('PORT', 8080),
+  // Catatan paling rendah yang ditulis: debug, info, warn, atau error.
+  logLevel: process.env.LOG_LEVEL ?? 'info',
 
   services: {
     product: { name: 'product-service', url: process.env.PRODUCT_URL ?? 'http://localhost:3000' },

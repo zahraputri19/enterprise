@@ -1,5 +1,8 @@
 import { config } from './config.js'
+import { propagationHeaders } from './context.js'
 import { UpstreamError } from './failures.js'
+import { log } from './logger.js'
+import { recordBreakerState, recordUpstreamRequest, recordUpstreamRetry } from './metrics.js'
 import { createBreaker, retry } from './resilience.js'
 
 const RETRYABLE_STATUS = new Set([408, 429, 502, 503, 504])
@@ -21,9 +24,11 @@ function parseRetryAfter(value) {
 async function attempt(service, url, timeoutMs, headers) {
   try {
     const response = await fetch(url, {
-      headers: { Accept: 'application/json', ...headers },
+      headers: { Accept: 'application/json', ...propagationHeaders(), ...headers },
       signal: AbortSignal.timeout(timeoutMs),
     })
+
+    recordUpstreamRequest({ upstream: service, status: response.status })
 
     if (!response.ok) {
       response.body?.cancel().catch(() => {})
@@ -39,11 +44,17 @@ async function attempt(service, url, timeoutMs, headers) {
   } catch (error) {
     if (error instanceof UpstreamError) throw error
     const timeout = error.name === 'TimeoutError'
+    recordUpstreamRequest({ upstream: service, status: timeout ? 'TIMEOUT' : 'NETWORK' })
     throw new UpstreamError(`${service} ${timeout ? 'terlalu lama menjawab' : 'tidak dapat dihubungi'}`, {
       service,
       code: timeout ? 'TIMEOUT' : 'NETWORK',
     })
   }
+}
+
+function onBreakerChange({ name, from, to }) {
+  recordBreakerState({ upstream: name, state: to })
+  log[to === 'open' ? 'warn' : 'info']('circuit breaker berpindah keadaan', { upstream: name, from, to })
 }
 
 export function createUpstream(key) {
@@ -53,7 +64,11 @@ export function createUpstream(key) {
     failureThreshold: config.breakerThreshold,
     resetMs: config.breakerResetMs,
     isFailure: isServiceFailure,
+    onStateChange: onBreakerChange,
   })
+
+  // Catat status awal breaker (closed = 0) saat startup.
+  recordBreakerState({ upstream: name, state: 'closed' })
 
   function get(path, { headers, budgetMs = config.budgetMs } = {}) {
     return retry(
@@ -67,6 +82,17 @@ export function createUpstream(key) {
         capMs: config.retryCapMs,
         budgetMs,
         shouldRetry: isRetryable,
+        onRetry: (event) => {
+          recordUpstreamRetry({ upstream: name })
+          log.warn('mengulang panggilan ke service', {
+            upstream: name,
+            path,
+            attempt: event.attempt,
+            delayMs: event.delayMs,
+            status: event.error.status,
+            code: event.error.code,
+          })
+        },
       },
     )
   }

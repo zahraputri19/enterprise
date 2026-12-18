@@ -2,6 +2,7 @@ import { Router } from 'express'
 import { createProxyMiddleware } from 'http-proxy-middleware'
 import { config } from './config.js'
 import { CircuitOpenError, UpstreamError, sendFailure } from './failures.js'
+import { log } from './logger.js'
 import { upstreams } from './upstream.js'
 
 export function serviceProxy({ path, service, forwardIdentity }) {
@@ -17,6 +18,7 @@ export function serviceProxy({ path, service, forwardIdentity }) {
 
   function guard(req, res, next) {
     if (!breaker.tryAcquire()) {
+      log.warn('request ditolak circuit breaker', { upstream: name, retryAfterMs: breaker.snapshot().retryAfterMs })
       return sendFailure(res, new CircuitOpenError(name, breaker.snapshot().retryAfterMs))
     }
 
@@ -42,6 +44,7 @@ export function serviceProxy({ path, service, forwardIdentity }) {
           service: name,
           code: timeout ? 'TIMEOUT' : 'NETWORK',
         })
+        log.warn('proxy gagal menghubungi service', { upstream: name, code: failure.code, ms: waited })
         settle(req, false)
         sendFailure(res, failure)
       },
